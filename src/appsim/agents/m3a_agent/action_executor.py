@@ -133,7 +133,7 @@ class ActionExecutor:
             logging.error("input_text 动作缺少 text 参数")
             return False
 
-        # 如果指定了 index，先点击该元素
+        # 如果指定了 index，先点击该元素获取焦点
         if index is not None:
             center = self._get_element_center(index, ui_elements)
             if center:
@@ -141,8 +141,8 @@ class ActionExecutor:
                 self.u2_device.click(x, y)
                 time.sleep(0.5)  # 等待输入框获得焦点
 
-        # 输入文本
-        self.u2_device.send_keys(text)
+        # 清空已有文本后输入新文本（避免搜索框二次输入时拼接旧内容）
+        self.u2_device.send_keys(text, clear=True)
         logging.debug(f"输入文本: {text}")
 
         # 按回车
@@ -178,6 +178,15 @@ class ActionExecutor:
             bottom = max(0, min(screen_height - 1, element_bottom))
             if right - left < 20 or bottom - top < 20:
                 left, top, right, bottom = 0, 0, screen_width - 1, screen_height - 1
+
+        # 垂直滚动时避开顶部系统状态栏和底部系统导航栏，防止误拉出通知栏或触发系统返回/主页
+        if direction in ("up", "down"):
+            safe_top = max(160, int(screen_height * 0.12))
+            safe_bottom = min(screen_height - 180, int(screen_height * 0.88))
+            clamped_top = max(top, safe_top)
+            clamped_bottom = min(bottom, safe_bottom)
+            if clamped_bottom - clamped_top >= 120:
+                top, bottom = clamped_top, clamped_bottom
 
         horizontal_padding = max(1, min(48, (right - left) // 5))
         vertical_padding = max(1, min(48, (bottom - top) // 5))

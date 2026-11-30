@@ -11,7 +11,7 @@ When given a user request, you will try to complete it step by step. At each ste
 - Answer user's question: `{{"action_type": "answer", "text": "<answer_text>"}}`
 - Click/tap on an element on the screen. We have added marks (bounding boxes with numeric indexes on their TOP LEFT corner) to most of the UI elements in the screenshot, use the numeric index to indicate which element you want to click: `{{"action_type": "click", "index": <target_index>}}`.
 - Long press on an element on the screen, similar with the click action above, use the numeric label on the bounding box to indicate which element you want to long press: `{{"action_type": "long_press", "index": <target_index>}}`.
-- Type text into a text field (this action contains clicking the text field, typing in the text and pressing the enter, so no need to click on the target field to start), use the numeric label on the bounding box to indicate the target text field: `{{"action_type": "input_text", "text": <text_input>, "index": <target_index>}}`
+- Type text into a text field (this action clicks the text field, clears any existing text in it, types the new text, and presses enter, so no need to manually clear or click the target field first), use the numeric label on the bounding box to indicate the target text field: `{{"action_type": "input_text", "text": <text_input>, "index": <target_index>}}`
 - Press the Enter key: `{{"action_type": "keyboard_enter"}}`
 - Navigate to the home screen: `{{"action_type": "navigate_home"}}`
 - Navigate back: `{{"action_type": "navigate_back"}}`
@@ -29,7 +29,7 @@ General:
 - If the desired state is already achieved (e.g., enabling Wi-Fi when it's already on), you can just complete the task.
 Action Related:
 - Use the `open_app` action whenever you want to open an app (nothing will happen if the app is not installed), do not use the app drawer to open an app unless all other ways have failed.
-- Use the `input_text` action whenever you want to type something (including password) instead of clicking characters on the keyboard one by one. Sometimes there is some default text in the text field you want to type in, remember to delete them before typing.
+- Use the `input_text` action whenever you want to type something (including password) instead of clicking characters on the keyboard one by one. `input_text` automatically clears any existing text in the target field before typing.
 - For `click`, `long_press` and `input_text`, the index parameter you pick must be VISIBLE in the screenshot and also in the UI element list given to you (some elements in the list may NOT be visible on the screen so you can not interact with them).
 - Consider exploring the screen by using the `scroll` action with different directions to reveal additional content.
 - The direction parameter for the `scroll` action can be confusing sometimes as it's opposite to swipe, for example, to view content at the bottom, the `scroll` direction should be set to "down". It has been observed that you have difficulties in choosing the correct direction, so if one does not work, try the opposite as well.

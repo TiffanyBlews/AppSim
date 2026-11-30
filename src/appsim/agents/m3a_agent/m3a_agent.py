@@ -15,6 +15,7 @@ from ..base import AgentExecutionResult, BaseAgent
 from .action_executor import ActionExecutor
 from .m3a_utils import (
     add_ui_element_mark,
+    add_ui_element_marks,
     parse_reason_action_output,
     validate_ui_element,
 )
@@ -265,17 +266,14 @@ class M3AAgent(BaseAgent):
 
         logging.debug(f"Before screenshot shape: {before_screenshot.shape}")
 
-        # 在截图上标记 UI 元素
-        for index, ui_element in enumerate(before_ui_elements):
-            if validate_ui_element(ui_element, logical_screen_size):
-                add_ui_element_mark(
-                    before_screenshot,
-                    ui_element,
-                    index,
-                    logical_screen_size,
-                    physical_frame_boundary,
-                    orientation,
-                )
+        # 在截图上标记 UI 元素（两阶段绘制：先画框再顶层画标号）
+        add_ui_element_marks(
+            before_screenshot,
+            before_ui_elements,
+            logical_screen_size,
+            physical_frame_boundary,
+            orientation,
+        )
 
         step_data["before_screenshot_with_som"] = before_screenshot.copy()
         logging.debug(f"Before screenshot with SOM shape: {step_data['before_screenshot_with_som'].shape}")

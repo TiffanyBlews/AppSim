@@ -19,9 +19,9 @@ def array_to_jpeg_bytes(image: np.ndarray) -> bytes:
 
 
 def image_to_jpeg_bytes(image: Image.Image) -> bytes:
-    """Converts a PIL Image into JPEG bytes."""
+    """Converts a PIL Image into high-clarity JPEG bytes (no 4:2:0 red-text smear)."""
     in_mem_file = io.BytesIO()
-    image.save(in_mem_file, format="JPEG")
+    image.save(in_mem_file, format="JPEG", quality=95, subsampling=0)
     in_mem_file.seek(0)
     img_bytes = in_mem_file.read()
     return img_bytes

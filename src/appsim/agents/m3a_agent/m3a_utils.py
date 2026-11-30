@@ -37,6 +37,47 @@ def validate_ui_element(ui_element, screen_width_height_px: Tuple[int, int]) -> 
     return True
 
 
+_FONT_CANDIDATES = (
+    "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
+    "/System/Library/Fonts/Helvetica.ttc",
+)
+
+
+def _load_font(size: int):
+    """加载清晰的 TrueType 字体，避免 Linux 下回退到 10px 默认点阵字体."""
+    for path in _FONT_CANDIDATES:
+        try:
+            return ImageFont.truetype(path, size)
+        except Exception:
+            continue
+    try:
+        return ImageFont.load_default(size=size)
+    except Exception:
+        try:
+            return ImageFont.load_default()
+        except Exception:
+            return None
+
+
+def _draw_index_badge(draw: ImageDraw.ImageDraw, bounds: Tuple[int, int, int, int], index: int, img_size: Tuple[int, int], font):
+    left, top, right, bottom = bounds
+    text = str(index)
+    text_bbox = draw.textbbox((0, 0), text, font=font) if font else (0, 0, 24, 24)
+    text_width = text_bbox[2] - text_bbox[0]
+    text_height = text_bbox[3] - text_bbox[1]
+    pad_x, pad_y = 7, 4
+    badge_w = text_width + 2 * pad_x
+    badge_h = text_height + 2 * pad_y
+    width, height = img_size
+    bg_left = max(0, min(left, width - badge_w))
+    bg_top = max(0, min(top, height - badge_h))
+    draw.rectangle([bg_left, bg_top, bg_left + badge_w, bg_top + badge_h], fill="#D91E1E", outline="white", width=2)
+    draw.text((bg_left + pad_x - text_bbox[0], bg_top + pad_y - text_bbox[1]), text, fill="white", font=font)
+
+
 def add_ui_element_mark(
     screenshot: np.ndarray,
     ui_element,
@@ -45,58 +86,44 @@ def add_ui_element_mark(
     physical_frame_boundary: Tuple[int, int, int, int],
     orientation: int,
 ):
-    """在截图上标记 UI 元素（添加边界框和数字索引）.
-
-    Args:
-        screenshot: 截图 numpy 数组
-        ui_element: UI 元素对象
-        index: 元素索引
-        logical_screen_size: 逻辑屏幕尺寸
-        physical_frame_boundary: 物理帧边界
-        orientation: 屏幕方向
-    """
+    """在截图上标记单个 UI 元素（添加边界框和清晰数字索引）."""
     if not validate_ui_element(ui_element, logical_screen_size):
         return
 
-    # 转换为 PIL Image
     if screenshot.dtype != np.uint8:
         screenshot = np.clip(screenshot, 0, 255).astype(np.uint8)
 
     img = Image.fromarray(screenshot)
     draw = ImageDraw.Draw(img)
-
-    # 获取边界
     left, top, right, bottom = ui_element.bounds
+    draw.rectangle([left, top, right, bottom], outline="#E02020", width=3)
+    font = _load_font(28)
+    _draw_index_badge(draw, (left, top, right, bottom), index, img.size, font)
+    screenshot[:] = np.array(img)
 
-    # 绘制边界框（红色）
-    draw.rectangle([left, top, right, bottom], outline="red", width=3)
 
-    # 在左上角绘制索引数字
-    try:
-        # 尝试使用默认字体
-        font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 24)
-    except:
-        try:
-            font = ImageFont.load_default()
-        except:
-            font = None
+def add_ui_element_marks(
+    screenshot: np.ndarray,
+    ui_elements,
+    logical_screen_size: Tuple[int, int],
+    physical_frame_boundary: Tuple[int, int, int, int],
+    orientation: int,
+):
+    """两阶段批量标记所有有效 UI 元素：先画所有红框，再顶层画清晰数字标牌，避免框线遮挡标号."""
+    valid = [(idx, el) for idx, el in enumerate(ui_elements) if validate_ui_element(el, logical_screen_size)]
+    if not valid:
+        return
+    if screenshot.dtype != np.uint8:
+        screenshot = np.clip(screenshot, 0, 255).astype(np.uint8)
 
-    text = str(index)
-    text_bbox = draw.textbbox((0, 0), text, font=font) if font else (0, 0, 20, 20)
-    text_width = text_bbox[2] - text_bbox[0]
-    text_height = text_bbox[3] - text_bbox[1]
-
-    # 绘制文本背景（白色）
-    bg_left = left
-    bg_top = top
-    bg_right = left + text_width + 4
-    bg_bottom = top + text_height + 4
-    draw.rectangle([bg_left, bg_top, bg_right, bg_bottom], fill="white", outline="red", width=2)
-
-    # 绘制文本
-    draw.text((left + 2, top + 2), text, fill="red", font=font)
-
-    # 转换回 numpy 数组
+    img = Image.fromarray(screenshot)
+    draw = ImageDraw.Draw(img)
+    font = _load_font(28)
+    for _, el in valid:
+        left, top, right, bottom = el.bounds
+        draw.rectangle([left, top, right, bottom], outline="#E02020", width=3)
+    for idx, el in valid:
+        _draw_index_badge(draw, el.bounds, idx, img.size, font)
     screenshot[:] = np.array(img)
 
 
@@ -116,13 +143,7 @@ def add_screenshot_label(screenshot: np.ndarray, label: str):
     # 获取图片尺寸
     width, height = img.size
 
-    try:
-        font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 32)
-    except:
-        try:
-            font = ImageFont.load_default()
-        except:
-            font = None
+    font = _load_font(32)
 
     text = label
     text_bbox = draw.textbbox((0, 0), text, font=font) if font else (0, 0, 100, 30)

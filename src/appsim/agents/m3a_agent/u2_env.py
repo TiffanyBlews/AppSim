@@ -179,6 +179,11 @@ class U2Env:
                 logger.error(f"XML 解析失败: {e}")
                 return ui_elements
 
+            # 获取屏幕高度用于过滤顶部状态栏和底部三键导航栏中的系统控件（避免与 App 控件混淆，如把 Home 误当搜索框）
+            _, screen_height = self.logical_screen_size
+            status_bar_cutoff = int(screen_height * 0.08)
+            nav_bar_cutoff = int(screen_height * 0.92)
+
             # 递归遍历所有 node 元素
             def parse_node(node: ET.Element):
                 """解析单个 node 元素"""
@@ -203,6 +208,10 @@ class U2Env:
                     if right <= left or bottom <= top:
                         return None
                 except (ValueError, IndexError):
+                    return None
+
+                package_name = node.get("package") or None
+                if package_name == "com.android.systemui" and (bottom <= status_bar_cutoff or top >= nav_bar_cutoff):
                     return None
 
                 # 解析布尔属性
